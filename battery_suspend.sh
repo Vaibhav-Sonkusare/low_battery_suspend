@@ -5,10 +5,31 @@ CAPACITY_FILE="$BATTERY_DIR/capacity"
 STATUS_FILE="$BATTERY_DIR/status"
 
 THRESHOLD=35
+VERBOSE=0
 
-# Check that both files are readable
+# Parse command-line arguments
+for arg in "$@"; do
+    case "$arg" in
+        -v|--verbose)
+            VERBOSE=1
+            ;;
+        *)
+            echo "Usage: $0 [-v|--verbose]" >&2
+            exit 1
+            ;;
+    esac
+done
+
+# Logging function
+log() {
+    if (( VERBOSE )); then
+        echo "[battery-suspend] $1"
+    fi
+}
+
+# Check battery files
 if [[ ! -r "$CAPACITY_FILE" || ! -r "$STATUS_FILE" ]]; then
-    echo "Error: Cannot read battery information."
+    log "Error: Cannot read battery information."
     exit 1
 fi
 
@@ -18,23 +39,23 @@ STATUS=$(<"$STATUS_FILE")
 
 # Validate battery capacity
 if ! [[ "$BATTERY" =~ ^[0-9]+$ ]]; then
-    echo "Error: Invalid battery capacity: $BATTERY"
+    log "Error: Invalid battery capacity: $BATTERY"
     exit 1
 fi
 
-echo "Battery: ${BATTERY}%"
-echo "Status: $STATUS"
+log "Battery: ${BATTERY}%"
+log "Status: $STATUS"
 
-# Check charging status
+# Skip if charging
 if [[ "$STATUS" == "Charging" ]]; then
-    echo "Battery is charging. Skipping suspend."
+    log "Battery is charging. Skipping suspend."
     exit 0
 fi
 
 # Check battery threshold
 if (( BATTERY < THRESHOLD )); then
-    echo "Battery below ${THRESHOLD}%. Suspending system..."
+    echo "[battery-suspend] Battery at ${BATTERY}% (${STATUS}). Suspending system..."
     /usr/bin/systemctl suspend
 else
-    echo "Battery level is sufficient. No action required."
+    log "Battery level is sufficient. No action required."
 fi
